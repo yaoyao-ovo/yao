@@ -290,7 +290,7 @@ html[data-jxb-draw-theme="dark"] #jxb-draw-orb {
   display: none !important;
 }
 
-/* 纯 CSS 将标题栏的「炮炮绘」改成「饼饼绘」并带黄色星星点缀 */
+/* 标题栏「饼饼绘」样式与黄色星星点缀 */
 #jxb-draw-panel .jxb-draw-head b {
   font-size: 0 !important;
   display: inline-flex;
@@ -932,7 +932,7 @@ html[data-jxb-draw-theme="dark"] .jxb-draw-card .jxb-draw-head {
   border-bottom-color: rgba(255, 255, 255, 0.14) !important;
 }
 
-/* 纯 CSS 将卡片上的「炮炮绘」改成「饼饼绘」并配 6b11517a5b273.png 与黄色小星星 */
+/* 卡片标题「饼饼绘」样式（配 6b11517a5b273.png 与黄色小星星） */
 .jxb-draw-card .jxb-draw-title {
   flex: 0 0 auto;
   display: inline-flex;
