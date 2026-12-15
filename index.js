@@ -11,9 +11,10 @@ try {
 } catch (e) { console.error("[绘] extensions.js 导入失败", e); }
 
 const MOD = "jxb_draw";
-const TAG = "pao_drawing";
-const TAG_RE_SRC = `<${TAG}>[\\s\\S]*?<\\/${TAG}>`;
-const SLOT_ATTR = "data-pao-slot";
+const TAG = "yao_drawing";
+const LEGACY_TAG = "pao_drawing";
+const TAG_RE_SRC = `<(?:\${TAG}|\${LEGACY_TAG})>[\\s\\S]*?<\\/(?:\${TAG}|\${LEGACY_TAG})>`;
+const SLOT_ATTR = "data-yao-slot";
 
 /* ================= 设置 ================= */
 function defaults() {
@@ -86,7 +87,7 @@ async function mergeSeedPresets(overwriteSame) {
   const s = st();
   let url = "";
   try { url = new URL("./presets-seed.json", import.meta.url).href; }
-  catch (e) { url = "/scripts/extensions/third-party/pao/presets-seed.json"; }
+  catch (e) { url = "/scripts/extensions/third-party/yao/presets-seed.json"; }
 
   let seed;
   try {
@@ -754,16 +755,17 @@ function ensureRegex() {
   const base = { trimStrings: [], placement: [1, 2, 3], disabled: false, runOnEdit: true, substituteRegex: 0, minDepth: null, maxDepth: null };
   const defs = [
     Object.assign({}, base, {
-      id: "pao-drawing-slot", scriptName: "绘 · 生图标签占位",
-      findRegex: `/<${TAG}>[\\s\\S]*?<\\/${TAG}>/gi`,
+      id: "yao-drawing-slot", scriptName: "绘 · 生图标签占位",
+      findRegex: `/<(?:${TAG}|${LEGACY_TAG})>[\\s\\S]*?<\\/(?:${TAG}|${LEGACY_TAG})>/gi`,
       replaceString: `<div ${SLOT_ATTR}=""></div>`, markdownOnly: true, promptOnly: false, disabled: false,
     }),
     Object.assign({}, base, {
-      id: "pao-drawing-hide", scriptName: "绘 · 隐藏生图标签",
-      findRegex: `/<${TAG}>[\\s\\S]*?<\\/${TAG}>/gi`,
+      id: "yao-drawing-hide", scriptName: "绘 · 隐藏生图标签",
+      findRegex: `/<(?:${TAG}|${LEGACY_TAG})>[\\s\\S]*?<\\/(?:${TAG}|${LEGACY_TAG})>/gi`,
       replaceString: "", markdownOnly: false, promptOnly: true,
     }),
   ];
+  try { es.regex = es.regex.filter(x => !(x && (x.id === "pao-drawing-slot" || x.id === "pao-drawing-hide"))); } catch (e) { }
   for (const d of defs) {
     const i = es.regex.findIndex(x => x && x.id === d.id);
     if (i >= 0) es.regex[i] = Object.assign({}, es.regex[i], d);
@@ -883,6 +885,32 @@ function shrinkDataURLTo(dataURL, maxKB) {
     img.onerror = () => resolve(dataURL);
     img.src = dataURL;
   });
+}
+
+/** 上传前压缩参考图：最长边 900px、JPEG 0.86，弱网也能传上去 */
+async function compressRef(dataURL, maxSide = 900, quality = 0.86) {
+  try {
+    const src = String(dataURL || "");
+    if (!src) return dataURLtoBlob(src);
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = src;
+    });
+    const w = img.naturalWidth || 0, h = img.naturalHeight || 0;
+    if (!w || !h) return dataURLtoBlob(src);
+    const scale = Math.min(1, maxSide / Math.max(w, h));
+    if (scale >= 1 && src.length < 120 * 1024) return dataURLtoBlob(src);
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", quality));
+    return blob || dataURLtoBlob(src);
+  } catch (e) {
+    return dataURLtoBlob(String(dataURL || ""));
+  }
 }
 
 function dataURLtoBlob(dataURL) {
@@ -1040,8 +1068,8 @@ async function genImage(prompt, refs, cfgOverride) {
         fd2.append("prompt", prompt);
         fd2.append("n", "1");
         fd2.append("size", "1024x1024");
-        fd2.append("image", dataURLtoBlob(refs.char), "char.jpg");
-        fd2.append("image", dataURLtoBlob(refs.user), "user.jpg");
+        fd2.append("image", await compressRef(refs.char), "char.jpg");
+        fd2.append("image", await compressRef(refs.user), "user.jpg");
         console.log("[绘] 双图 edits 发出 · 角色", Math.round(String(refs.char || "").length / 1024) + "KB",
           "· 玩家", Math.round(String(refs.user || "").length / 1024) + "KB",
           "· 地址", b);
@@ -1074,7 +1102,7 @@ async function genImage(prompt, refs, cfgOverride) {
         fd.append("prompt", prompt);
         fd.append("n", "1");
         fd.append("size", "1024x1024");
-        if (refs.char) fd.append("image", dataURLtoBlob(refs.char), "char.jpg");
+        if (refs.char) fd.append("image", await compressRef(refs.char), "char.jpg");
         // 单图分支只发角色（玩家图由上面的双图分支尝试）
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 300000);
@@ -3423,7 +3451,7 @@ jQuery(async () => {
         if (need) break;
         for (const n of m.removedNodes) {
           if (n.nodeType !== 1) continue;
-          if ((n.querySelector && n.querySelector("[data-pao-slot]")) ||
+          if ((n.querySelector && n.querySelector("[data-yao-slot],[data-pao-slot]")) ||
               (n.classList && (n.classList.contains("mes_text") || n.classList.contains("jxb-draw-card")))) {
             need = true; break;
           }

@@ -7,7 +7,7 @@
 
 ## 功能
 
-- **正文插图**：AI 回复落地后，副 API 判断哪几段值得画，把 `<pao_drawing>` 标签插在段落后面，卡片就长在那一处
+- **正文插图**：AI 回复落地后，副 API 判断哪几段值得画，把 `<yao_drawing>` 标签插在段落后面，卡片就长在那一处
 - **参考脸**：角色参考、玩家参考各一张，只锁脸（脸型 / 五官比例 / 眼型 / 瞳色 / 年龄感），服装和场景由剧情决定
 - **双后端**：任意 OpenAI 兼容接口。内部依次尝试 `images/edits`（带参考图）→ `images/generations` → `chat/completions`
 - **画风预设 / 限制词预设**：可新建、改名、保存多套，点一下切换
@@ -21,7 +21,7 @@
 把整个文件夹放到：
 
 ```
-SillyTavern/data/<你的用户名>/extensions/ST-绘脸/
+SillyTavern/data/<你的用户名>/extensions/yao/
 ```
 
 或者用扩展管理器从本仓库地址安装（`manifest.json` 在根目录）。
