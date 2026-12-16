@@ -845,18 +845,40 @@ async function refToDataURL(u) {
 async function uploadRefImage(dataURL, name) {
   const ctx = getContext();
   if (!ctx || typeof ctx.getRequestHeaders !== "function") return "";
-  const blob = dataURLtoBlob(dataURL);
-  const fd = new FormData();
-  const ext = (blob.type || "image/jpeg").includes("png") ? "png" : "jpg";
-  fd.append("image", blob, (name || "ref") + "." + ext);
-  fd.append("format", ext);
-  fd.append("ch_name", "绘_参考图");
-  fd.append("filename", (name || "ref") + "_" + Date.now());
+  const m = String(dataURL || "").match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
+  if (!m) return "";
+  const format = m[1].includes("png") ? "png" : "jpg";
+  // 新版酒馆 /api/images/upload 只收 JSON；之前发 multipart 会被 body-parser 当 JSON 解析报错
   try {
-    const r = await fetch("/api/images/upload", { method: "POST", headers: ctx.getRequestHeaders(), body: fd });
-    if (!r.ok) return "";
-    const d = await r.json();
-    return d.path || "";
+    const headers = { "Content-Type": "application/json", ...((ctx.getRequestHeaders && ctx.getRequestHeaders()) || {}) };
+    const r = await fetch("/api/images/upload", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        image: m[2],
+        format,
+        ch_name: "绘_参考图",
+        filename: (name || "ref") + "_" + Date.now(),
+      }),
+    });
+    if (r.ok) {
+      const d = await r.json().catch(() => null);
+      const path = d && d.path ? String(d.path).replace(/^\/+/, "").replace(/\/{2,}/g, "/") : "";
+      if (path) return "/" + path;
+    }
+  } catch (e) {}
+  // 老版本酒馆：兼容原来的 multipart 方式
+  try {
+    const blob = dataURLtoBlob(dataURL);
+    const fd = new FormData();
+    fd.append("image", blob, (name || "ref") + "." + format);
+    fd.append("format", format);
+    fd.append("ch_name", "绘_参考图");
+    fd.append("filename", (name || "ref") + "_" + Date.now());
+    const r2 = await fetch("/api/images/upload", { method: "POST", headers: ctx.getRequestHeaders(), body: fd });
+    if (!r2.ok) return "";
+    const d2 = await r2.json().catch(() => null);
+    return d2 && d2.path ? "/" + String(d2.path).replace(/^\/+/, "") : "";
   } catch (e) { return ""; }
 }
 
